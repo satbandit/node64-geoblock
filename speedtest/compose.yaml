@@ -1,0 +1,89 @@
+# node64-speedtest – eigenständige Speedtest-Messstelle für die Seite „Speedtest“ von node64-geoblock
+# https://github.com/tbreitha/node64-geoblock
+#
+# Auf jedem weiteren Server/Netz starten, dessen Leitung gemessen werden soll. node64-geoblock holt die Werte über
+# http://<IP dieses Servers>:SPEEDTEST_PORT ab (Eintrag in SPEEDTEST_QUELLEN dort).
+# Einstellungen in der .env (Vorlage: einstellungen.beispiel). Start: docker compose up -d
+services:
+  # node64-speedtest – stündlicher Speedtest (Ookla-CLI) für die Seite „Speedtest“ im node64-Menü (node64-geoblock).
+  # Ergebnisse: SPEEDTEST_DATA/results.jsonl (eine Zeile je Messung), ausgeliefert als
+  # http://<host>:SPEEDTEST_PORT/results.json (letzte SPEEDTEST_TAGE Tage). POST /cgi-bin/run stößt eine Messung sofort an.
+  # Messzeit: jede Stunde zur Minute SPEEDTEST_MINUTE. Log: docker logs node64-speedtest
+  node64-speedtest:
+    image: alpine:3.22
+    pull_policy: missing
+    container_name: node64-speedtest
+    restart: unless-stopped
+    network_mode: host                 # Firewall: SPEEDTEST_PORT nur für den Server mit node64-geoblock freigeben
+    volumes:
+      - ${SPEEDTEST_DATA:-/docker/node64-speedtest}:/data
+    environment:
+      SPEEDTEST_MINUTE: "${SPEEDTEST_MINUTE:-35}"   # Minute der Messung (je Messstelle eine andere wählen)
+      SPEEDTEST_STUNDEN: "${SPEEDTEST_STUNDEN:-1}"             # alle so viele Stunden messen (1 = stündlich, 3 = 0/3/6/… Uhr UTC)
+      SPEEDTEST_TAGE: "${SPEEDTEST_TAGE:-90}"               # so lange bleiben Messungen erhalten
+      SPEEDTEST_SERVER: "${SPEEDTEST_SERVER:-}"               # leer = nächster Ookla-Server, sonst Server-ID (speedtest -L)
+      SPEEDTEST_PORT: "${SPEEDTEST_PORT:-8099}"             # Port des Webservers (im Host-Netz z. B. 8099)
+      SPEEDTEST_HTTPD: "${SPEEDTEST_HTTPD:-1}"               # 0 = Ergebnisse liefert ein eigener Webserver-Container (z. B. hinter Gluetun)
+      SPEEDTEST_NETZ_NEUSTART: "${SPEEDTEST_NETZ_NEUSTART:-0}"       # 1 = ohne Internet beenden, Docker startet neu (Netz eines anderen Containers)
+      SPEEDTEST_SAMMEL: "${SPEEDTEST_SAMMEL:-}"               # name=URL;… → /cgi-bin/alle fasst deren latest.json zusammen (Homepage-Kachel)
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        apk add -q --no-cache jq busybox-extras ca-certificates >/dev/null
+        D=/data; mkdir -p $$D/bin $$D/www/cgi-bin
+        if [ ! -x $$D/bin/speedtest ]; then
+          case $$(uname -m) in aarch64) A=aarch64 ;; x86_64) A=x86_64 ;; *) echo "Architektur $$(uname -m) nicht unterstützt" >&2; exit 1 ;; esac
+          wget -qO- "https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-linux-$$A.tgz" | tar xz -C $$D/bin speedtest
+          echo "node64-speedtest: Ookla-CLI geladen ($$A)" >&2
+        fi
+        # Sofort-Messung: nur POST, setzt eine Marke, die die Schleife abholt
+        printf '%s\n' '#!/bin/sh' 'printf "Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n"' \
+          'if [ "$$REQUEST_METHOD" = POST ]; then touch /data/jetzt; echo "{\"ok\":true}"; else echo "{\"ok\":false}"; fi' > $$D/www/cgi-bin/run
+        chmod 755 $$D/www/cgi-bin/run
+        # Sammel-Abfrage: letzte Werte mehrerer Messstellen in einer Antwort (für die Homepage-Kachel)
+        if [ -n "$${SPEEDTEST_SAMMEL:-}" ]; then
+          { echo '#!/bin/sh'
+            echo 'printf "Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n"'
+            echo "printf '%s\\n' '$$SPEEDTEST_SAMMEL' | tr ';' '\\n' | while IFS='=' read -r k u; do"
+            echo '  [ -n "$$k" ] || continue; j=$$(wget -qO- -T 4 "$$u/latest.json" 2>/dev/null) || j=""'
+            echo '  printf "%s\t%s\n" "$$k" "$${j:-null}"'
+            echo "done | jq -Rn '[inputs | split(\"\\t\") | {key: .[0], value: (.[1] | try fromjson catch null)}] | from_entries"
+            echo "  | map_values(if (. != null and .down != null) then {text: \"\\(.down|round)/\\(.up|round)\", down, up, ping, ts} else {text: \"–\"} end)'"
+          } > $$D/www/cgi-bin/alle
+          chmod 755 $$D/www/cgi-bin/alle
+        fi
+        touch $$D/results.jsonl
+        veroeffentlichen() {
+          tail -n $$(( $${SPEEDTEST_TAGE:-90} * 24 + 50 )) $$D/results.jsonl > $$D/results.tmp && mv $$D/results.tmp $$D/results.jsonl
+          jq -cs --arg m "$${SPEEDTEST_MINUTE:-5}" --arg h "$${SPEEDTEST_STUNDEN:-1}" --arg l "$$(cat $$D/laeuft 2>/dev/null || true)" \
+            '{minute: ($$m|tonumber), stunden: ($$h|tonumber), running: ($$l != ""), results: .}' $$D/results.jsonl > $$D/www/results.tmp && mv $$D/www/results.tmp $$D/www/results.json
+          jq -cs 'map(select(.error | not)) | last // {}' $$D/results.jsonl > $$D/www/latest.tmp && mv $$D/www/latest.tmp $$D/www/latest.json
+        }
+        messen() {
+          date -u +%FT%TZ > $$D/laeuft; veroeffentlichen
+          T=$$(date -u +%FT%TZ); S=""; [ -n "$${SPEEDTEST_SERVER:-}" ] && S="--server-id=$$SPEEDTEST_SERVER"
+          if OUT=$$(timeout 180 $$D/bin/speedtest --accept-license --accept-gdpr -f json -p no $$S 2>$$D/fehler.txt) && \
+             R=$$(printf '%s' "$$OUT" | jq -ce --arg t "$$T" '{ts: $$t, down: ((.download.bandwidth*8/1e4|round)/100), up: ((.upload.bandwidth*8/1e4|round)/100),
+                ping: ((.ping.latency*100|round)/100), jitter: ((.ping.jitter*100|round)/100), loss: (.packetLoss // null),
+                server: ((.server.name // "") + " – " + (.server.location // "")), isp: (.isp // ""), ip: (.interface.externalIp // ""), url: (.result.url // "")}'); then
+            echo "$$R" >> $$D/results.jsonl; echo "node64-speedtest: $$R" >&2
+          else
+            F=$$(tr -d '\r' < $$D/fehler.txt | tail -c 300 | jq -Rs .)
+            echo "{\"ts\":\"$$T\",\"error\":$$F}" >> $$D/results.jsonl; echo "node64-speedtest: Messung fehlgeschlagen: $$F" >&2
+            if [ "$${SPEEDTEST_NETZ_NEUSTART:-0}" = 1 ] && ! wget -q -T 10 --spider https://www.speedtest.net/ 2>/dev/null; then
+              rm -f $$D/laeuft; veroeffentlichen; echo "node64-speedtest: kein Internet – beende mich, Docker startet neu" >&2; exit 1
+            fi
+          fi
+          rm -f $$D/laeuft; veroeffentlichen
+        }
+        rm -f $$D/laeuft $$D/jetzt; veroeffentlichen
+        [ "$${SPEEDTEST_HTTPD:-1}" = 1 ] && httpd -p $${SPEEDTEST_PORT:-8080} -h $$D/www
+        IV=$${SPEEDTEST_STUNDEN:-1}
+        echo "node64-speedtest: bereit, Messung alle $$IV h zur Minute $${SPEEDTEST_MINUTE:-5}" >&2
+        while :; do
+          now=$$(date +%s); nxt=$$(( now - now % 3600 + $${SPEEDTEST_MINUTE:-5} * 60 ))
+          while [ $$nxt -le $$now ] || [ $$(( nxt / 3600 % IV )) -ne 0 ]; do nxt=$$(( nxt + 3600 )); done
+          while [ $$(date +%s) -lt $$nxt ] && [ ! -e $$D/jetzt ]; do sleep 10; done
+          rm -f $$D/jetzt; messen
+        done

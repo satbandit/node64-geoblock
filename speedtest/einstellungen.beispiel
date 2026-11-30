@@ -1,0 +1,20 @@
+# node64-speedtest (Messstelle) – Einstellungen. Nach .env kopieren und anpassen.
+
+# Datenordner auf dem Host
+SPEEDTEST_DATA=/docker/node64-speedtest
+# Port, unter dem node64-geoblock die Ergebnisse abholt (Host-Netz). In der Firewall nur für den
+# Server mit node64-geoblock freigeben, z. B.: ufw allow from 198.51.100.7 to any port 8099 proto tcp
+SPEEDTEST_PORT=8099
+# Messung zur Minute … alle … Stunden. Je Messstelle eine andere Minute wählen, damit sich die Messungen
+# nicht gegenseitig die Leitung wegnehmen (z. B. VPS :05, Heimnetz :35).
+SPEEDTEST_MINUTE=35
+SPEEDTEST_STUNDEN=1
+SPEEDTEST_TAGE=90
+# leer = nächster Ookla-Server, sonst Server-ID
+SPEEDTEST_SERVER=
+# 0 = kein eigener Webserver (Ergebnisse liefert ein anderer Container, z. B. wenn dieser im Netz von Gluetun läuft)
+SPEEDTEST_HTTPD=1
+# 1 = ohne Internet beenden, Docker startet neu (nötig, wenn das Netz von einem anderen Container kommt)
+SPEEDTEST_NETZ_NEUSTART=0
+# name=URL;… → /cgi-bin/alle fasst die letzten Werte mehrerer Messstellen zusammen (Homepage-Kachel)
+SPEEDTEST_SAMMEL=

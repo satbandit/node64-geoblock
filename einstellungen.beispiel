@@ -1,0 +1,60 @@
+# node64-geoblock – Einstellungen. Nach .env kopieren (cp einstellungen.beispiel .env; chmod 600 .env) und anpassen.
+# Die .env enthält API-Keys – nie veröffentlichen.
+
+# ── Docker-Netz von node64 ───────────────────────────────────────────────────────────────────────────────
+# Name des Netzes, in dem der node64-Container läuft (docker network ls). Muss es schon geben.
+NODE64_NETWORK=node64_default
+
+# ── Nodes (bis zu 6: NODE1_… bis NODE6_…) ────────────────────────────────────────────────────────────────
+# NAME = Anzeige im Node-Umschalter, URL = API/Oberfläche der Node aus Sicht des Containers,
+# KEY  = API-Key der Node (node64 → Einstellungen → API), HOST = Hostname, unter dem die Oberfläche
+#        dieser Node im Browser aufgerufen wird (für den Node-Umschalter, optional).
+NODE1_NAME=Mein VPS
+NODE1_URL=http://node64:8080
+NODE1_KEY=
+NODE1_HOST=node64.example.com
+
+#NODE2_NAME=Heimnetz
+#NODE2_URL=https://192.0.2.10:8080
+#NODE2_KEY=
+#NODE2_HOST=node64-home.example.com
+
+# ── Oberfläche ───────────────────────────────────────────────────────────────────────────────────────────
+# true = node64-Oberfläche durchreichen und die Menüpunkte „Ländersperre“ und „Speedtest“ einfügen.
+# false = nur die Seiten unter /geoblock/ (Link zurück zur Oberfläche dann über NODE64_UI_URL).
+INJECT_MENU=true
+# Oberfläche, die durchgereicht wird (leer = NODE1_URL)
+NODE64_UI_UPSTREAM=
+# nur bei INJECT_MENU=false: öffentliche Adresse der node64-Oberfläche für die Links
+NODE64_UI_URL=
+
+# ── Login-Wächter (node64-loginwatch) ────────────────────────────────────────────────────────────────────
+# Ordner mit den node64-Daten auf dem Host (enthält cdn64/access.log und logs/)
+NODE64_DATA=/docker/node64
+# Sperre ab LOGIN_MAX Fehlversuchen innerhalb von LOGIN_FENSTER_MIN Minuten
+LOGIN_MAX=5
+LOGIN_FENSTER_MIN=10
+# Hosts für die Regel „Alle Logins“: leer = alle, „!host“ = alle außer diesem (z. B. der eigene SSO-Anbieter)
+LOGIN_AUSNAHMEN=!auth.example.com
+
+# ── Speedtest ────────────────────────────────────────────────────────────────────────────────────────────
+# Messstellen für die Seite /geoblock/speedtest/: id|Name|URL, mehrere getrennt mit „;“.
+# „lokal“ ist der Speedtest-Container dieses Stacks; weitere Messstellen siehe speedtest/.
+SPEEDTEST_QUELLEN=lokal|Dieser Server|http://node64-speedtest:8080
+#SPEEDTEST_QUELLEN=lokal|VPS|http://node64-speedtest:8080;heim|Heimnetz|http://203.0.113.20:8099
+# Datenordner des Speedtests auf dem Host
+SPEEDTEST_DATA=/docker/node64-speedtest
+# Messung zur Minute … alle … Stunden (1 = stündlich; 3 = 0/3/6/… Uhr UTC), Aufbewahrung in Tagen
+SPEEDTEST_MINUTE=5
+SPEEDTEST_STUNDEN=1
+SPEEDTEST_TAGE=90
+# leer = nächster Ookla-Server, sonst Server-ID (Liste: speedtest -L)
+SPEEDTEST_SERVER=
+# name=URL;… → /cgi-bin/alle fasst die letzten Werte mehrerer Messstellen zusammen (z. B. für eine Homepage-Kachel)
+SPEEDTEST_SAMMEL=
+
+# ── Optional: Ergebnisse zusätzlich über eine Tunnel-Adresse ausliefern (Dienst node64-speedtest-tunnel) ──
+#COMPOSE_PROFILES=tunnel
+#SPEEDTEST_TUNNEL_IF=wg0
+#SPEEDTEST_TUNNEL_IP=10.13.37.1
+#SPEEDTEST_TUNNEL_PORT=8099
