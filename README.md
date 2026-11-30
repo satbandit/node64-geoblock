@@ -81,14 +81,100 @@ Kein eigenes Image: Alles ist Shell-Skript in der `compose.yaml` und läuft auf 
    ```
    Im Log erscheint je Node `Node 1 "…" -> …` und am Ende `bereit unter /geoblock/`.
 
-3. **In node64** den Proxy-Host der Oberfläche (z. B. `node64.example.com`) auf
-   **`http://node64-geoblock:80`** zeigen lassen. Danach stehen in der node64-Oberfläche die Menüpunkte
-   **Ländersperre** und **Speedtest** (unter Monitor64).
-   Ohne Durchreichen (`INJECT_MENU=false`) sind die Seiten unter `/geoblock/` und `/geoblock/speedtest/` erreichbar.
+3. **In node64 einbinden** – siehe [In node64 einbinden](#in-node64-einbinden-menüpunkte-einfügen) unten.
 
 4. **Login-Wächter mit node64 verbinden:** *Honeypot64 → Einstellungen → Log-Sensor*, Datei
    `/data/logs/proxy64-logins.log`, Format **nginx**. Prüfen: `docker logs node64-loginwatch` zeigt die Regeln
    und jeden erkannten Fehlversuch.
+
+## In node64 einbinden (Menüpunkte einfügen)
+
+Damit die Seiten **im node64-Menü** erscheinen, wird die node64-Oberfläche nicht mehr direkt, sondern **über
+node64-geoblock** aufgerufen. Der Container reicht jede Anfrage unverändert an node64 weiter und hängt nur in jede
+Seite ein kleines Skript (`/geoblock/inject.js`) an, das die Menüpunkte einfügt:
+
+```
+Browser ──► https://node64.example.com ──► node64 Proxy-Host ──► node64-geoblock:80 ──► node64-Oberfläche (node64:8080)
+                                                                     └─ /geoblock/…  = Ländersperre, Speedtest
+```
+
+### Schritt für Schritt
+
+1. **Gleiches Docker-Netz:** node64-geoblock muss im Docker-Netz von node64 hängen (`NODE64_NETWORK` in der `.env`),
+   sonst findet node64 den Namen `node64-geoblock` nicht. Prüfen:
+   ```bash
+   docker network inspect <NODE64_NETWORK> --format '{{range .Containers}}{{.Name}} {{end}}'
+   ```
+   Die Ausgabe muss `node64` **und** `node64-geoblock` enthalten.
+
+2. **Adresse der Oberfläche in der `.env`:**
+   ```
+   INJECT_MENU=true
+   NODE1_URL=http://node64:8080          # node64-Container und sein interner Oberflächen-Port
+   NODE1_HOST=node64.example.com         # Hostname, unter dem du die Oberfläche aufrufst
+   ```
+   Danach `docker compose up -d`. Im Log steht:
+   `reiche die node64-Oberfläche durch (http://node64:8080) und füge den Menüpunkt ein`.
+
+3. **Proxy-Host in node64** (PROXY64 → Proxy-Hosts) für die Oberfläche anlegen bzw. den vorhandenen ändern:
+
+   | Feld | Wert |
+   |---|---|
+   | Domain | `node64.example.com` (dieselbe wie `NODE1_HOST`) |
+   | Schema | `http` |
+   | Ziel-Host | **`node64-geoblock`** |
+   | Ziel-Port | **`80`** |
+   | WebSockets | **an** (die Oberfläche aktualisiert sich live) |
+   | Exploits blockieren | aus (so getestet) |
+   | SSL-Zertifikat | wie bisher |
+
+   Empfohlen: Zugriffsliste und/oder Ländersperre auf diesen Host, er ist die Verwaltungsoberfläche.
+
+4. **Seite neu laden** (bei Bedarf Strg+F5). In der Seitenleiste stehen jetzt
+   - **Ländersperre** unter *PROXY64*
+   - **Speedtest** unter *Monitor64*
+
+   Direkt erreichbar sind die Seiten unter `https://node64.example.com/geoblock/` und `…/geoblock/speedtest/`.
+
+> [!TIP]
+> **Notzugang behalten:** Läuft node64-geoblock nicht, liefert der Proxy-Host nur noch einen Fehler 502. Die
+> Oberfläche bleibt dann direkt über den veröffentlichten Port von node64 erreichbar (z. B. `http://<server>:8010`,
+> je nach `ports:` deiner node64-Compose). Wer vorsichtig umstellen will, legt zuerst einen **zweiten** Proxy-Host
+> (z. B. `node64-neu.example.com`) mit Ziel `node64-geoblock:80` an, prüft ihn und stellt erst dann den
+> eigentlichen Host um.
+
+### Mehrere Nodes
+
+Jede weitere Node bekommt in der `.env` einen eigenen Block, z. B. für eine Node im Heimnetz:
+
+```
+NODE2_NAME=Heimnetz
+NODE2_URL=http://192.0.2.10:8080      # aus Sicht des Containers erreichbar (LAN, Tunnel …)
+NODE2_KEY=…
+NODE2_HOST=node64-home.example.com
+```
+
+Für `node64-home.example.com` legst du auf der Node, auf der node64-geoblock läuft, ebenfalls einen Proxy-Host mit
+Ziel `node64-geoblock:80` an (Einstellungen wie oben). node64-geoblock erkennt am Hostnamen, welche Oberfläche
+gemeint ist, und reicht `NODE2_URL` durch – so haben alle Nodes die Menüpunkte, und der Node-Umschalter der
+Ländersperre springt zwischen den Oberflächen. Ein unbekannter Hostname landet bei `NODE64_UI_UPSTREAM`
+(Standard `NODE1_URL`).
+
+### Ohne Einbindung
+
+Mit `INJECT_MENU=false` reicht der Container die Oberfläche nicht durch. Dann einen **eigenen** Proxy-Host
+(z. B. `geoblock.example.com` → `node64-geoblock:80`) anlegen; die Seiten liegen unter `/geoblock/` und
+`/geoblock/speedtest/`, `NODE64_UI_URL` setzt den Link zurück zur node64-Oberfläche.
+
+### Fehlersuche
+
+- **502 Bad Gateway:** node64-geoblock läuft nicht oder ist nicht im Netz von node64 (Schritt 1).
+  `docker logs node64-geoblock` prüfen.
+- **Oberfläche geht, aber kein Menüpunkt:** `INJECT_MENU` nicht `true`, oder der Proxy-Host zeigt noch direkt auf
+  node64. Im Browser Seitenquelltext ansehen – am Ende muss `/geoblock/inject.js` stehen.
+- **Ländersperre meldet „Node nicht erreichbar“:** `NODE…_URL` ist aus dem Container nicht erreichbar oder der
+  `NODE…_KEY` ist falsch.
+- **Oberfläche hängt / aktualisiert nicht live:** WebSockets im Proxy-Host einschalten.
 
 ## Weitere Speedtest-Messstellen
 
