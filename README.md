@@ -5,6 +5,8 @@ Ein Zusatz-Stack für den Reverse-Proxy **node64** (PROXY64): eine Oberfläche, 
 Brute-Force-Versuche auf Dienste hinter dem Proxy erkennt, und eine **Speedtest-Seite** mit mehreren Messstellen –
 alles direkt im node64-Menü.
 
+> **Neu hier?** Die [Anleitung für Einsteiger](ANLEITUNG.md) führt Schritt für Schritt durch die Einrichtung.
+
 *Add-on stack for the node64 reverse proxy: bulk country blocking for all proxy hosts and streams, AS blocking,
 a login watcher that turns failed logins on proxied apps into node64 bans, and a multi-location speed test page,
 all integrated into the node64 menu. Documentation in German.*
