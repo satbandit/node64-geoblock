@@ -1,0 +1,25 @@
+# node64-auth-proxy – Einstellungen. Nach .env kopieren (cp einstellungen.beispiel .env; chmod 600 .env).
+# Enthält Geheimnisse – nie veröffentlichen.
+
+# Docker-Netz von node64 (docker network ls)
+NODE64_NETWORK=node64_default
+
+# Anmelde-Anbieter: Adresse von Pocket ID (bzw. Issuer-URL eines anderen OIDC-Anbieters)
+OIDC_ISSUER_URL=https://id.example.com
+PROVIDER_NAME=Pocket ID
+# Client aus Pocket ID (OIDC-Clients → Hinzufügen, Callback-URL = REDIRECT_URL)
+CLIENT_ID=
+CLIENT_SECRET=
+
+# Rückleitung nach der Anmeldung: eigener Proxy-Host in node64 (auth.example.com → oauth2-proxy:4180)
+REDIRECT_URL=https://auth.example.com/oauth2/callback
+
+# Cookie für alle Hosts unter dieser Domain (mit Punkt davor = inkl. Subdomains)
+COOKIE_DOMAIN=.example.com
+# Zufallswert, erzeugen mit: openssl rand -base64 32 | tr -- '+/' '-_'
+COOKIE_SECRET=
+# so lange bleibt man angemeldet
+COOKIE_EXPIRE=168h
+
+# nur wirksam, wenn die Zeile OAUTH2_PROXY_ALLOWED_GROUPS in der compose.yaml einkommentiert ist: Gruppen mit Komma
+ALLOWED_GROUPS=

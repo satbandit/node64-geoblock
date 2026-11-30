@@ -27,6 +27,8 @@ node64 access.log ──► node64-loginwatch ──► proxy64-logins.log ─�
 | `node64-speedtest` | `alpine` | Speedtest (Ookla-CLI) nach Zeitplan, liefert die Ergebnisse an die Speedtest-Seite |
 | `node64-speedtest-tunnel` | `busybox` | optional: Ergebnisse zusätzlich über eine Tunnel-Adresse ausliefern |
 | [`speedtest/`](speedtest/) | `alpine` | eigenständige Messstelle für weitere Server oder Netze |
+| [`speedtest-vpn/`](speedtest-vpn/) | `alpine` + `busybox` | Messstelle, die durch einen VPN-Container (z. B. Gluetun) misst, mit eigenem Webserver |
+| [`auth-proxy/`](auth-proxy/) | `oauth2-proxy` | optional: Anmeldung über Pocket ID (OIDC) für beliebige node64-Proxy-Hosts |
 
 Kein eigenes Image: Alles ist Shell-Skript in der `compose.yaml` und läuft auf amd64 und arm64.
 
@@ -197,12 +199,97 @@ Tipps:
 - **Firewall:** Den Port der Messstelle nur für den Server mit node64-geoblock freigeben
   (z. B. `ufw allow from 198.51.100.7 to any port 8099 proto tcp`).
 - **Messminuten versetzen** (z. B. VPS `:05`, Heimnetz `:35`), damit sich die Messungen nicht gegenseitig stören.
-- Messung **durch ein VPN** (z. B. Gluetun): Messstelle mit `network_mode: container:<vpn-container>`,
-  `SPEEDTEST_HTTPD=0`, `SPEEDTEST_NETZ_NEUSTART=1` und einen kleinen Webserver-Container, der
-  `<SPEEDTEST_DATA>/www` ausliefert.
+- Messung **durch ein VPN**: siehe [Messung durch ein VPN](#messung-durch-ein-vpn-speedtest-vpn).
 - `SPEEDTEST_STUNDEN=3` misst nur alle drei Stunden – spart Datenvolumen auf VPS mit Traffic-Grenze.
 - `SPEEDTEST_SAMMEL` liefert unter `/cgi-bin/alle` die letzten Werte mehrerer Messstellen in einer Antwort
   (praktisch für eine Kachel in einem Dashboard wie Homepage).
+
+### Messung durch ein VPN (`speedtest-vpn/`)
+
+Misst die Leitung **durch einen VPN-Container** (z. B. Gluetun), um die Geschwindigkeit des VPN-Ausgangs zu sehen.
+Der Mess-Container hängt mit `network_mode: container:<VPN_CONTAINER>` im Netz des VPN-Containers – dort lassen
+sich keine eigenen Ports veröffentlichen. Deshalb liefert ein zweiter, winziger Container
+(`node64-speedtest-vpn-web`) die Ergebnisse aus demselben Datenordner auf `SPEEDTEST_PORT` aus (Standard 8098).
+
+```bash
+cd speedtest-vpn
+cp einstellungen.beispiel .env      # VPN_CONTAINER = Name des VPN-Containers (docker ps)
+docker compose up -d && docker logs -f node64-speedtest-vpn
+```
+
+In `SPEEDTEST_QUELLEN` dann z. B. `vpn|VPN|http://<IP des Docker-Hosts>:8098` eintragen.
+
+- Wird der VPN-Container neu erstellt, verliert der Mess-Container sein Netz. Er erkennt das (kein Internet),
+  beendet sich und wird von Docker neu gestartet – dann hängt er wieder am neuen VPN-Container.
+- Das Ergebnis zeigt die Geschwindigkeit des VPN-Ausgangs, begrenzt durch die eigene Leitung.
+
+### Ergebnisse über einen Tunnel ausliefern (`node64-speedtest-tunnel`)
+
+Optionaler Dienst im Haupt-Stack: Er liefert die Speedtest-Ergebnisse **dieses** Servers zusätzlich (nur lesend) auf
+einer Tunnel-Adresse aus – z. B. damit ein Dashboard im Heimnetz die Werte des VPS über einen WireGuard-Tunnel
+abholt, ohne dass ein Port im Internet offen ist (etwa mit [fbox-to-vps](https://github.com/tbreitha/fbox-to-vps)
+oder [cgn64](https://github.com/tbreitha/cgn64)). Er läuft im Host-Netz und wartet, bis das Interface die Adresse hat.
+
+In der `.env` des Haupt-Stacks:
+
+```
+COMPOSE_PROFILES=tunnel
+SPEEDTEST_TUNNEL_IF=wg0            # Tunnel-Interface auf dem Host
+SPEEDTEST_TUNNEL_IP=10.13.37.1     # Adresse des Hosts im Tunnel
+SPEEDTEST_TUNNEL_PORT=8099
+```
+
+Dann `docker compose up -d`. Abrufbar: `http://10.13.37.1:8099/latest.json` bzw. `/results.json`.
+Gegebenenfalls die Firewall für den Port auf dem Tunnel-Interface öffnen
+(z. B. `ufw allow in on wg0 to any port 8099 proto tcp`).
+
+## Anmeldung über Pocket ID (`auth-proxy/`)
+
+Optional: [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) als **Anmeldung vor beliebigen
+node64-Proxy-Hosts** – z. B. für die node64-Oberfläche mit Ländersperre oder für Dienste ohne eigene Anmeldung.
+Funktioniert mit [Pocket ID](https://pocket-id.org) (Passkeys) und jedem anderen OIDC-Anbieter. Eine Anmeldung gilt
+für alle Hosts unter `COOKIE_DOMAIN`.
+
+```
+Browser ──► node64 Proxy-Host (Zugriffsliste „PocketID“) ──► fragt oauth2-proxy:4180 ──► angemeldet? → Dienst
+                                                                    └─ nein → Anmeldung bei Pocket ID → auth.example.com/oauth2/callback
+```
+
+1. **Client in Pocket ID anlegen** (*Administration → OIDC-Clients → Hinzufügen*):
+   Callback-URL `https://auth.example.com/oauth2/callback`, PKCE an. Client-ID und Client-Secret notieren.
+
+2. **Einstellungen und Start:**
+   ```bash
+   cd auth-proxy
+   cp einstellungen.beispiel .env && chmod 600 .env
+   sed -i "s|^COOKIE_SECRET=.*|COOKIE_SECRET=$(openssl rand -base64 32 | tr -- '+/' '-_')|" .env
+   ```
+   In der `.env` `NODE64_NETWORK`, `OIDC_ISSUER_URL`, `CLIENT_ID`, `CLIENT_SECRET`, `REDIRECT_URL` und
+   `COOKIE_DOMAIN` eintragen, dann `docker compose up -d && docker logs -f oauth2-proxy`.
+
+3. **Proxy-Host für die Rückleitung** in node64: `auth.example.com` → Schema `http`, Ziel **`oauth2-proxy`**,
+   Port **`4180`**, mit SSL-Zertifikat, **ohne** Zugriffsliste.
+
+4. **Zugriffsliste** in node64 (*PROXY64 → Zugriffslisten → Hinzufügen*):
+
+   | Feld | Wert |
+   |---|---|
+   | Name | `PocketID` |
+   | Anmeldung | **Eigene / Forward-Auth** (`custom`) |
+   | Adresse | **`http://oauth2-proxy:4180/`** |
+   | Callback-Pfad | **`/oauth2/`** |
+   | Weitergereichte Kopfzeilen | `X-Auth-Request-User`, `X-Auth-Request-Email`, `X-Auth-Request-Groups`, `X-Auth-Request-Preferred-Username` |
+   | Regeln (optional) | `allow` für `192.168.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12`, `fc00::/7` und „eine Bedingung genügt“ (*satisfy any*) – dann fragt das Heimnetz nicht nach der Anmeldung |
+
+5. **Zugriffsliste den Proxy-Hosts zuweisen**, die geschützt werden sollen – z. B. dem Host der node64-Oberfläche.
+   Mit der Ländersperre geht das für viele Hosts auf einmal („Zugriffsliste setzen“).
+
+Hinweise:
+- Wer mehrere Domains mit getrennten Cookies schützt (z. B. eine zweite Domain), startet eine **zweite Instanz**
+  mit anderem Containernamen, eigener `COOKIE_DOMAIN`/`REDIRECT_URL` und eigener Zugriffsliste.
+- Pocket ID selbst darf **nicht** hinter dieser Zugriffsliste stehen, ebenso wenig `auth.example.com`.
+- Die Regel „Alle Logins“ des Login-Wächters sollte den eigenen Anmelde-Host ausnehmen
+  (`LOGIN_AUSNAHMEN=!auth.example.com`), sonst können Anfragen an den Anmelde-Host als Fehlversuche zählen.
 
 ## Einstellungen
 

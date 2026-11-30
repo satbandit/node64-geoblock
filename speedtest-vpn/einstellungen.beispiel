@@ -1,0 +1,15 @@
+# node64-speedtest-vpn – Einstellungen. Nach .env kopieren und anpassen.
+
+# Name des laufenden VPN-Containers, durch den gemessen wird (docker ps), z. B. gluetun
+VPN_CONTAINER=gluetun
+# Datenordner auf dem Host
+SPEEDTEST_DATA=/docker/node64-speedtest-vpn
+# Port des Webservers, über den node64-geoblock die Ergebnisse abholt
+SPEEDTEST_PORT=8098
+# Messung zur Minute … alle … Stunden, Aufbewahrung in Tagen
+SPEEDTEST_MINUTE=50
+SPEEDTEST_STUNDEN=1
+SPEEDTEST_TAGE=90
+# leer = nächster Ookla-Server, sonst Server-ID
+SPEEDTEST_SERVER=
+SPEEDTEST_SAMMEL=

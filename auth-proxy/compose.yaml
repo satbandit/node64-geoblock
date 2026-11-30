@@ -1,0 +1,49 @@
+# node64-auth-proxy – Anmeldung über Pocket ID (oder einen anderen OIDC-Anbieter) für node64-Proxy-Hosts
+# https://github.com/tbreitha/node64-geoblock
+#
+# oauth2-proxy läuft im Docker-Netz von node64 und wird dort als Forward-Auth einer Zugriffsliste eingetragen
+# (http://oauth2-proxy:4180/). Alle Proxy-Hosts mit dieser Zugriffsliste verlangen dann eine Anmeldung;
+# eine Anmeldung gilt für alle Hosts unter COOKIE_DOMAIN.
+# Einstellungen in der .env (Vorlage: einstellungen.beispiel). Start: docker compose up -d | Log: docker logs -f oauth2-proxy
+services:
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3   # feste Version, Update nur durch Ändern dieser Zeile
+    pull_policy: missing
+    container_name: oauth2-proxy
+    restart: unless-stopped
+    networks:
+      - node64
+    environment:
+      # --- Anmelde-Anbieter (OIDC) ---
+      OAUTH2_PROXY_PROVIDER: "oidc"
+      OAUTH2_PROXY_PROVIDER_DISPLAY_NAME: "${PROVIDER_NAME:-Pocket ID}"
+      OAUTH2_PROXY_OIDC_ISSUER_URL: "${OIDC_ISSUER_URL:?OIDC_ISSUER_URL fehlt in .env}"
+      OAUTH2_PROXY_CLIENT_ID: "${CLIENT_ID:?CLIENT_ID fehlt in .env}"
+      OAUTH2_PROXY_CLIENT_SECRET: "${CLIENT_SECRET:?CLIENT_SECRET fehlt in .env}"
+      OAUTH2_PROXY_SCOPE: "openid email profile groups"
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: "S256"
+      OAUTH2_PROXY_REDIRECT_URL: "${REDIRECT_URL:?REDIRECT_URL fehlt in .env}"
+
+      # --- Cookie ---
+      OAUTH2_PROXY_COOKIE_SECRET: "${COOKIE_SECRET:?COOKIE_SECRET fehlt in .env}"
+      OAUTH2_PROXY_COOKIE_DOMAINS: "${COOKIE_DOMAIN:?COOKIE_DOMAIN fehlt in .env}"
+      OAUTH2_PROXY_WHITELIST_DOMAINS: "${COOKIE_DOMAIN}"
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_COOKIE_EXPIRE: "${COOKIE_EXPIRE:-168h}"
+
+      # --- Wer darf rein: jeder Benutzer des Anbieters, oder nur bestimmte Gruppen ---
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      # nur bestimmte Gruppen zulassen: Zeile einkommentieren und ALLOWED_GROUPS in der .env setzen
+      # OAUTH2_PROXY_ALLOWED_GROUPS: "${ALLOWED_GROUPS}"
+
+      # --- Betrieb hinter node64 (Forward-Auth) ---
+      OAUTH2_PROXY_HTTP_ADDRESS: "0.0.0.0:4180"
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_UPSTREAMS: "static://202"
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+
+networks:
+  node64:
+    name: ${NODE64_NETWORK:?NODE64_NETWORK fehlt in .env}
+    external: true
