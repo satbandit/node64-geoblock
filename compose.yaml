@@ -1555,6 +1555,7 @@ services:
         Emby/Jellyfin|POST|*/users/authenticatebyname|401;
         Vaultwarden|POST|/identity/connect/token|400;
         Proxmox/PBS|POST|/api2/json/access/ticket|401;
+        Password Pusher u. a. (Devise)|POST|/users/sign_in|422;
         Alle Logins|POST|*login*,*logon*,*signin*,*sign-in*,*/auth*,*/session*,*/token*,*authenticate*|401,403|${LOGIN_AUSNAHMEN:-}
     entrypoint: ["/bin/sh", "-c"]
     command:

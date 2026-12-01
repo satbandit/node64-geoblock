@@ -60,7 +60,7 @@ Kein eigenes Image: Alles ist Shell-Skript in der `compose.yaml` und läuft auf 
 
 **Login-Wächter** (`node64-loginwatch`)
 - Liest das Zugriffs-Log von PROXY64 mit und erkennt Fehlversuche, u. a. für Immich, Emby/Jellyfin, Vaultwarden,
-  Proxmox/PBS sowie allgemein POST-Anfragen auf Login-/Auth-/Token-Pfade mit 401/403.
+  Proxmox/PBS, Password Pusher (und andere Apps mit `/users/sign_in`, Status 422) sowie allgemein POST-Anfragen auf Login-/Auth-/Token-Pfade mit 401/403.
 - Ab `LOGIN_MAX` Fehlversuchen in `LOGIN_FENSTER_MIN` Minuten schreibt er Zeilen in ein Log, das der
   **Honeypot64-Log-Sensor** von node64 liest – dessen Brute-Force-Regel schlägt sofort an und node64 sperrt die IP.
 - Kein Netz (`network_mode: none`), läuft als unprivilegierter Benutzer, greift nicht in node64 ein.
