@@ -3,7 +3,7 @@
 #
 # Der Mess-Container hängt im Netz des VPN-Containers (network_mode: container:…). Dort lassen sich keine eigenen
 # Ports veröffentlichen – deshalb liefert ein kleiner Webserver daneben die Ergebnisse auf SPEEDTEST_PORT aus.
-# Einstellungen in der .env (Vorlage: einstellungen.beispiel). Start: docker compose up -d
+# Einstellungen in der .env (liegt bei, nur ausfüllen). Start: docker compose up -d
 services:
   # node64-speedtest – stündlicher Speedtest (Ookla-CLI) für die Seite „Speedtest“ im node64-Menü (node64-geoblock).
   # Ergebnisse: SPEEDTEST_DATA/results.jsonl (eine Zeile je Messung), ausgeliefert als

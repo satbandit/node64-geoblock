@@ -3,7 +3,7 @@
 #
 # Auf jedem weiteren Server/Netz starten, dessen Leitung gemessen werden soll. node64-geoblock holt die Werte über
 # http://<IP dieses Servers>:SPEEDTEST_PORT ab (Eintrag in SPEEDTEST_QUELLEN dort).
-# Einstellungen in der .env (Vorlage: einstellungen.beispiel). Start: docker compose up -d
+# Einstellungen in der .env (liegt bei, nur ausfüllen). Start: docker compose up -d
 services:
   # node64-speedtest – stündlicher Speedtest (Ookla-CLI) für die Seite „Speedtest“ im node64-Menü (node64-geoblock).
   # Ergebnisse: SPEEDTEST_DATA/results.jsonl (eine Zeile je Messung), ausgeliefert als

@@ -4,7 +4,7 @@
 # oauth2-proxy läuft im Docker-Netz von node64 und wird dort als Forward-Auth einer Zugriffsliste eingetragen
 # (http://oauth2-proxy:4180/). Alle Proxy-Hosts mit dieser Zugriffsliste verlangen dann eine Anmeldung;
 # eine Anmeldung gilt für alle Hosts unter COOKIE_DOMAIN.
-# Einstellungen in der .env (Vorlage: einstellungen.beispiel). Start: docker compose up -d | Log: docker logs -f oauth2-proxy
+# Einstellungen in der .env (liegt bei, nur ausfüllen). Start: docker compose up -d | Log: docker logs -f oauth2-proxy
 services:
   oauth2-proxy:
     image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3   # feste Version, Update nur durch Ändern dieser Zeile

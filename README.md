@@ -74,9 +74,9 @@ Kein eigenes Image: Alles ist Shell-Skript in der `compose.yaml` und läuft auf 
 1. Repository holen und Einstellungen anlegen:
    ```bash
    git clone https://github.com/tbreitha/node64-geoblock.git && cd node64-geoblock
-   cp einstellungen.beispiel .env && chmod 600 .env
+   chmod 600 .env
    ```
-   In der `.env` mindestens `NODE64_NETWORK`, `NODE1_URL` und `NODE1_KEY` eintragen, für den Login-Wächter
+   In der beiliegenden `.env` mindestens `NODE64_NETWORK`, `NODE1_URL` und `NODE1_KEY` eintragen, für den Login-Wächter
    `NODE64_DATA` (Datenordner von node64 auf dem Host). Alle Einstellungen sind in der Datei erklärt.
 
 2. Starten:
@@ -186,7 +186,7 @@ Auf jedem weiteren Server (z. B. im Heimnetz oder auf einem zweiten VPS) nur den
 
 ```bash
 cd speedtest
-cp einstellungen.beispiel .env      # Port und Messminute anpassen
+nano .env                           # Port und Messminute anpassen
 docker compose up -d
 ```
 
@@ -215,7 +215,7 @@ sich keine eigenen Ports veröffentlichen. Deshalb liefert ein zweiter, winziger
 
 ```bash
 cd speedtest-vpn
-cp einstellungen.beispiel .env      # VPN_CONTAINER = Name des VPN-Containers (docker ps)
+nano .env                           # VPN_CONTAINER = Name des VPN-Containers (docker ps)
 docker compose up -d && docker logs -f node64-speedtest-vpn
 ```
 
@@ -263,7 +263,7 @@ Browser ──► node64 Proxy-Host (Zugriffsliste „PocketID“) ──► fra
 2. **Einstellungen und Start:**
    ```bash
    cd auth-proxy
-   cp einstellungen.beispiel .env && chmod 600 .env
+   chmod 600 .env
    sed -i "s|^COOKIE_SECRET=.*|COOKIE_SECRET=$(openssl rand -base64 32 | tr -- '+/' '-_')|" .env
    ```
    In der `.env` `NODE64_NETWORK`, `OIDC_ISSUER_URL`, `CLIENT_ID`, `CLIENT_SECRET`, `REDIRECT_URL` und
@@ -321,7 +321,9 @@ Die Login-Regeln selbst (`LOGIN_RULES`) stehen kommentiert in der `compose.yaml`
   `docker compose up -d` (oder einem Compose-Werkzeug wie Dockge) aus der `compose.yaml` starten.
 - Die Ookla-Speedtest-CLI wird beim ersten Start von `install.speedtest.net` geladen; mit dem Start werden
   deren Lizenz- und Datenschutzbedingungen akzeptiert (`--accept-license --accept-gdpr`).
-- Die `.env` enthält API-Keys – nie veröffentlichen (per `.gitignore` ausgeschlossen).
+- Die `.env` liegt dem Repository bei und wird direkt ausgefüllt. Mit eingetragenen Werten enthält sie API-Keys –
+  **nie committen oder pushen**. Tipp: `git update-index --skip-worktree .env` – dann zeigt Git Änderungen an der
+  Datei nicht mehr an und nimmt sie nicht in Commits auf.
 - node64 und PROXY64/Honeypot64/Monitor64 sind Produkte von ipv64.net; dieses Projekt ist davon unabhängig.
 
 ## Lizenz

@@ -19,11 +19,11 @@ oder Strg+Umschalt+V).
 cd /opt
 git clone https://github.com/tbreitha/node64-geoblock.git
 cd node64-geoblock
-cp einstellungen.beispiel .env
 chmod 600 .env
 ```
 
 ✅ Es gibt jetzt den Ordner `/opt/node64-geoblock` mit einer Datei `.env` – das ist deine Einstellungsdatei.
+(Sie beginnt mit einem Punkt und ist deshalb bei `ls` unsichtbar – `ls -a` zeigt sie.)
 
 > Kein `git` installiert? `apt install git` (Debian/Ubuntu), dann Schritt 1 wiederholen.
 
@@ -161,7 +161,6 @@ Damit z. B. auch deine Leitung zu Hause gemessen wird. Auf dem **anderen** Rechn
 cd /opt
 git clone https://github.com/tbreitha/node64-geoblock.git
 cd node64-geoblock/speedtest
-cp einstellungen.beispiel .env
 docker compose up -d
 ```
 

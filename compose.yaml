@@ -1,7 +1,7 @@
 # node64-geoblock V3.8 – Länder- und AS-Sperre für alle node64-Proxy-Hosts, Login-Wächter und Speedtest-Seite
 # https://github.com/tbreitha/node64-geoblock
 #
-# Alle Einstellungen stehen in der .env (Vorlage: einstellungen.beispiel) – diese Datei muss nicht angepasst werden.
+# Alle Einstellungen stehen in der .env (liegt bei, nur ausfüllen) – diese Datei muss nicht angepasst werden.
 # Die API-Keys der Nodes bleiben im Container: ein eingebauter Proxy hängt sie an, der Browser sieht sie nie.
 # In node64 den Proxy-Host der Oberfläche auf http://node64-geoblock:80 zeigen lassen – der Container reicht die
 # Oberfläche durch und fügt die Menüpunkte „Ländersperre“ und „Speedtest“ ein.
