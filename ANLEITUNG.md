@@ -1,5 +1,11 @@
 # Anleitung für Einsteiger
 
+> **Wichtig:** **node64** (mit PROXY64, Honeypot64 und Monitor64) ist ein Projekt von **Dennis Schröder** /
+> **[ipv64.net](https://ipv64.net)** – alle Rechte und der Dank für die eigentliche Arbeit gehören ihm.
+> node64-geoblock ist nur eine **inoffizielle Erweiterung** dafür: Sie nutzt die node64-API und ergänzt die
+> Oberfläche um ein paar Menüpunkte, steht aber in keiner Verbindung zu ipv64.net. Fragen und Fehler zu diesem
+> Zusatz bitte hier melden, nicht bei ipv64.net.
+
 Diese Anleitung führt Schritt für Schritt durch die Einrichtung – ohne Vorwissen. Einfach von oben nach unten
 abarbeiten. Alles in `grauen Kästen` wird kopiert und im Terminal des Servers eingefügt (Rechtsklick → Einfügen
 oder Strg+Umschalt+V).

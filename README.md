@@ -5,11 +5,20 @@ Ein Zusatz-Stack für den Reverse-Proxy **node64** (PROXY64): eine Oberfläche, 
 Brute-Force-Versuche auf Dienste hinter dem Proxy erkennt, und eine **Speedtest-Seite** mit mehreren Messstellen –
 alles direkt im node64-Menü.
 
+> **Wichtig:** **node64** (mit PROXY64, Honeypot64 und Monitor64) ist ein Projekt von **Dennis Schröder** /
+> **[ipv64.net](https://ipv64.net)** – alle Rechte und der Dank für die eigentliche Arbeit gehören ihm.
+> node64-geoblock ist nur eine **inoffizielle Erweiterung** dafür: Sie nutzt die node64-API und ergänzt die
+> Oberfläche um ein paar Menüpunkte, steht aber in keiner Verbindung zu ipv64.net. Fragen und Fehler zu diesem
+> Zusatz bitte hier melden, nicht bei ipv64.net.
+
 > **Neu hier?** Die [Anleitung für Einsteiger](ANLEITUNG.md) führt Schritt für Schritt durch die Einrichtung.
 
 *Add-on stack for the node64 reverse proxy: bulk country blocking for all proxy hosts and streams, AS blocking,
 a login watcher that turns failed logins on proxied apps into node64 bans, and a multi-location speed test page,
 all integrated into the node64 menu. Documentation in German.*
+
+*node64 is a project by Dennis Schröder / [ipv64.net](https://ipv64.net); this repository is only an unofficial
+extension and not affiliated with ipv64.net.*
 
 ```
 Browser ──► node64 (Proxy-Host der Oberfläche) ──► node64-geoblock :80 ──► node64-Oberfläche
